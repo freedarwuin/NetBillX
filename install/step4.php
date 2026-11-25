@@ -2,7 +2,7 @@
 
 /**
  *  PHP Mikrotik Billing (https://github.com/freedarwuin/NetBillX/)
- *  por https://wa.me/584224512433
+ *  por https://wa.me/584129056224
  **/
 
 //error_reporting (0);
