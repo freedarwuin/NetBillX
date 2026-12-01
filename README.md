@@ -1,167 +1,102 @@
-# NetBillX
+# NetBillX - Plataforma de Facturación ISP para MikroTik
 
 ![NetBillX](install/img/logo.png)
 
-**Plataforma de facturación y gestión ISP para infraestructura MikroTik**, con soporte para Hotspot, PPPoE, FreeRADIUS, cupones de acceso y múltiples routers.
+## Descripción
 
-[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
-[![MikroTik](https://img.shields.io/badge/MikroTik-Hotspot%20%2F%20PPPoE-2d2d2d)](https://mikrotik.com/)
-[![License](https://img.shields.io/badge/Licencia-GPLv2-blue.svg)](LICENSE)
-[![Discussions](https://img.shields.io/badge/Soporte-Discussions-green.svg)](https://github.com/freedarwuin/NetBillX/discussions)
+NetBillX es un sistema de facturación y gestión diseñado para Proveedores de Servicios de Internet (ISP) que operan infraestructura MikroTik. Permite administrar clientes, planes de servicio, autenticación y cobros desde una plataforma centralizada, automatizada y escalable.
 
-## Acerca del proyecto
+## Características
 
-NetBillX centraliza la administración de usuarios, planes, facturación y cobros de proveedores de servicios de Internet que utilizan dispositivos MikroTik. Permite automatizar la venta y renovación de servicios, gestionar cupones Hotspot y sincronizar clientes y planes con uno o varios routers.
-
-## Funcionalidades principales
-
-- Generación e impresión de vouchers y cupones Hotspot
-- Administración de usuarios, planes y servicios
-- Gestión de clientes con saldo y renovación automática
-- Soporte para MikroTik Hotspot y PPPoE
-- Administración de múltiples routers MikroTik
-- Integración con FreeRADIUS y base de datos
+- Generador e impresión profesional de vouchers
+- Integración con FreeRadius
 - Auto-registro de clientes
-- Pasarelas de pago mediante plugins
-- Plugins extensibles desde el Administrador de Plugins
-- Inicio de sesión con validación SMS
-- Notificaciones por WhatsApp y Telegram
-- Temas personalizables e interfaz adaptable
+- Gestión de saldo de usuario
+- Renovación automática de planes utilizando el saldo disponible
+- Soporte Multi Router MikroTik
+- Administración de servicios Hotspot y PPPoE
+- Instalación rápida y simplificada
 - Soporte multi idioma
-- Actualización de componentes y generación de reportes
-- Ejecución posible en servidores Linux, Windows y Raspberry Pi
+- Integración con pasarelas de pago
+- Validación de inicio de sesión por SMS
+- Notificaciones automáticas por WhatsApp al cliente
+- Notificaciones administrativas por Telegram
 
-## Requisitos
+Ver [Cómo funciona](https://github.com/freedarwuin/NetBillX/wiki/C%C3%B3mo-Funciona)
 
-### Instalación estándar
+## Pasarela de pago y Plugins
 
+- [Lista de Pasarelas de Pago](https://github.com/orgs/freedarwuin/repositories?q=payment+gateway)
+- [Lista de Plugins](https://github.com/orgs/freedarwuin/repositories?q=plugin)
+
+Las pasarelas de pago y plugins pueden descargarse e instalarse directamente desde el Administrador de Plugins del sistema.
+
+## Requisitos del sistema
+
+La mayoría de servidores web con PHP y MySQL pueden ejecutar NetBillX sin inconvenientes.
+
+Requisitos mínimos:
+
+- Linux o Windows OS
 - PHP 8.2 o superior
-- MySQL 8.0 recomendado
-- Extensiones PHP:
-  - PDO
-  - MySQLi
-  - GD2
-  - cURL
-  - ZIP
-  - Mbstring
-- Servidor web Apache o compatible
-- Acceso desde PHP al servidor de base de datos
-- Conexión a los routers MikroTik que se administrarán
+- Soporte para PDO y MySQLi
+- Librería de imágenes PHP-GD2
+- PHP-CURL
+- PHP-ZIP
+- PHP-Mbstring
+- MySQL 4.1.x o superior
 
-Para producción se recomienda Linux y Apache, PHP-FPM o Litespeed, junto con un usuario de sistema con permisos limitados y una base de datos separada.
+Puede instalarse en dispositivos Raspberry Pi.
 
-### Instalación con Docker
+Nota: Para entornos ISP en producción se recomienda Linux, ya que la configuración de tareas programadas (cronjob) es más estable y sencilla que en Windows.
 
-Se incluye una configuración de ejemplo basada en Apache y MySQL 8.0:
+## Registro de cambios
 
-```bash
-cp docker-compose.example.yml docker-compose.yml
-docker compose up -d --build
-```
+[CHANGELOG.md](CHANGELOG.md)
 
-La aplicación quedará disponible en `http://localhost` y MySQL en el puerto `3306`.
+## Instalación
 
-> **Importante:** antes de usar Docker en producción, cambia las contraseñas de ejemplo, configura volúmenes persistentes y protege la exposición del puerto MySQL.
+[Instrucciones de instalación](https://github.com/freedarwuin/NetBillX/wiki)
 
-> Nota: el `Dockerfile` actual utiliza PHP 7.4, mientras que NetBillX recomienda PHP 8.2 o superior. Se recomienda actualizar la imagen de PHP antes de desplegar en producción.
+## Freeradius
 
-## Instalación rápida
+Soporte para [Freeradius con Base de Datos](https://github.com/freedarwuin/NetBillX/wiki/FreeRadius)
 
-1. Clona o descarga el repositorio.
-2. Configura un virtual host o carpeta pública en Apache.
-3. Crea una base de datos MySQL.
-4. Copia y completa el archivo de configuración:
+## Soporte comunitario
 
-   ```bash
-   cp config.sample.php config.php
-   ```
+- [Discusión en Github](https://github.com/freedarwuin/NetBillX/discussions)
+- [Grupo de WhatsApp](https://wa.me/584224512433?text=Hola%2C%20estoy%20usando%20el%20sistema%20NetBillX%20y%20requiero%20soporte.%0A%0ANombre%20completo%3A%0ACiudad%3A%0APa%C3%ADs%3A%0A%0AVersi%C3%B3n%20del%20sistema%3A%0AURL%20del%20sistema%3A%0AUsuario%20administrador%3A%0A%0ADescripci%C3%B3n%20del%20problema%3A%0ADesde%20cu%C3%A1ndo%20ocurre%3A%0AMensaje%20de%20error%20%28si%20aplica%29%3A%0A%0AGracias.)
 
-5. Abre la aplicación en el navegador y sigue el asistente de instalación disponible en `/install`.
-6. Configura los datos de acceso a la base de datos y una cuenta administrativa.
-7. Añade los routers MikroTik desde el panel de administración.
+## Soporte técnico
 
-La guía completa está disponible en la [Wiki de NetBillX](https://github.com/freedarwuin/NetBillX/wiki).
+Este software es libre y de código abierto, distribuido sin garantía.
 
-## Configuración de base de datos
+El soporte técnico profesional es un servicio independiente y tiene un costo desde $10 USD.
 
-El archivo `config.sample.php` contiene la estructura base de conexión:
+Si requieres soporte técnico directo, es necesario realizar el pago correspondiente.
 
-```php
-$db_host = "localhost";
-$db_port = "";
-$db_user = "root";
-$db_pass = "";
-$db_name = "NetBillX";
-```
-
-Configura estos valores según tu entorno y conserva `config.php` fuera del control de cambios si contiene credenciales privadas.
-
-## Pasarelas de pago y plugins
-
-Las extensiones se administran desde el panel de NetBillX:
-
-- [Pasarelas de pago](https://github.com/orgs/freedarwuin/repositories?q=payment+gateway)
-- [Plugins](https://github.com/orgs/freedarwuin/repositories?q=plugin)
-
-Las pasarelas y plugins pueden descargarse e instalarse directamente desde el Administrador de Plugins del sistema.
-
-## Integración con FreeRADIUS
-
-NetBillX incluye soporte para autenticación y administración mediante una base de datos FreeRADIUS.
-
-Consulta la documentación de [FreeRADIUS](https://github.com/freedarwuin/NetBillX/wiki/FreeRadius) para conocer la estructura requerida y los pasos de integración.
-
-## Actualizaciones y versión
-
-La versión actual se declara en [`version.json`](version.json).
-
-Antes de actualizar:
-
-1. Realiza una copia de seguridad de la base de datos.
-2. Guarda una copia del directorio de instalación.
-3. Conserva los cambios personalizados dentro de `ui/ui_custom`.
-4. Revisa el [`CHANGELOG.md`](CHANGELOG.md).
-
-## Desarrollo
-
-El proyecto utiliza Smarty, JavaScript, CSS y componentes PHP. Las dependencias PHP del sistema están declaradas en [`system/composer.json`](system/composer.json).
-
-Para modificar temas:
-
-- Los temas se encuentran en `ui/themes`.
-- Los nombres de carpetas deben contener únicamente caracteres alfanuméricos y guiones bajos.
-- Los diseños personalizados deben colocarse en `ui/ui_custom` para evitar que sean reemplazados durante una actualización.
-
-## Comunidad y soporte
-
-- [Discusiones en GitHub](https://github.com/freedarwuin/NetBillX/discussions)
-- [Wiki y documentación](https://github.com/freedarwuin/NetBillX/wiki)
-- [Telegram](https://t.me/freedarwuin)
-- [WhatsApp](https://wa.me/584224512433)
-
-Las preguntas generales pueden plantearse en las discusiones sin costo. El soporte técnico personalizado es un servicio independiente.
+Puedes realizar consultas generales sin costo en la [página de discusiones](https://github.com/freedarwuin/NetBillX/discussions) o mediante [WhatsApp](https://wa.me/584224512433?text=Hola%2C%20estoy%20usando%20el%20sistema%20NetBillX%20y%20requiero%20soporte.%0A%0ANombre%20completo%3A%0ACiudad%3A%0APa%C3%ADs%3A%0A%0AVersi%C3%B3n%20del%20sistema%3A%0AURL%20del%20sistema%3A%0AUsuario%20administrador%3A%0A%0ADescripci%C3%B3n%20del%20problema%3A%0ADesde%20cu%C3%A1ndo%20ocurre%3A%0AMensaje%20de%20error%20%28si%20aplica%29%3A%0A%0AGracias.)
 
 ## Licencia
 
-NetBillX se distribuye bajo la **GNU General Public License v2.0**. Consulta el archivo [`LICENSE`](LICENSE) para conocer los términos completos.
+Licencia Pública General GNU versión 2 o posterior
 
-## Contribuir
+Ver archivo [LICENSE](LICENSE)
 
-Las contribuciones son bienvenidas:
+## Dona a freedarwuin
 
-1. Haz un fork del repositorio.
-2. Crea una rama para tu cambio.
-3. Mantén los cambios enfocados y documentados.
-4. Envía un Pull Request con una descripción clara y los casos de prueba pertinentes.
+[![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://paypal.me/DPedroa)
 
-## Donaciones
+## PATROCINADORES
 
-[![Donate con PayPal](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://paypal.me/DPedroa)
+- [mixradius.com](https://mixradius.com/) Servicios de facturación Radius
+- [mlink.id](https://mlink.id)
+- [https://github.com/sonyinside](https://github.com/sonyinside)
 
-## Agradecimientos
+## Gracias
 
-Agradecemos a los proveedores de Internet, patrocinadores y colaboradores que apoyan el desarrollo y la mejora continua de NetBillX.
+Agradecemos a todas las personas y proveedores ISP que contribuyen activamente al desarrollo y mejora continua del proyecto.
 
 <a href="https://github.com/freedarwuin/NetBillX/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=freedarwuin/NetBillX" alt="Contribuidores de NetBillX" />
+  <img src="https://contrib.rocks/image?repo=freedarwuin/NetBillX" />
 </a>
