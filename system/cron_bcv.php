@@ -1,7 +1,7 @@
 <?php
 /**
  * cron_bcv.php
- * Genera bcv_data.json con tasas BCV y USDT
+ * Genera bcv_data.json con tasas BCV y USDT opcional
  * Solo envía WhatsApp si cambia la tasa BCV
  */
 
@@ -29,8 +29,98 @@ try {
     );
 
     // ===============================
-    // 2️⃣ Obtener API Key
+    // 2️⃣ Función para llamar API
     // ===============================
+    function callAPI($url, $apiKey = null) {
+        $ch = curl_init();
+        $headers = ["Accept: application/json"];
+        if ($apiKey !== null && $apiKey !== '') {
+            $headers[] = "x-dolarvzla-key: $apiKey";
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_URL => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => $headers
+        ]);
+
+        $response = curl_exec($ch);
+        $curlError = curl_error($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($response === false) {
+            throw new Exception("CURL Error: " . $curlError);
+        }
+        if ($httpCode !== 200) {
+            throw new Exception("API HTTP $httpCode");
+        }
+
+        $data = json_decode($response, true);
+        if (!is_array($data)) {
+            throw new Exception("Respuesta JSON inválida de la API.");
+        }
+
+        return $data;
+    }
+
+    // ===============================
+    // 3️⃣ Obtener tasa BCV sin API key
+    // ===============================
+    $bcvCurrent = callAPI("https://ve.dolarapi.com/v1/dolares/oficial");
+
+    if (!isset($bcvCurrent['promedio'], $bcvCurrent['fechaActualizacion']) ||
+        !is_numeric($bcvCurrent['promedio']) ||
+        (float)$bcvCurrent['promedio'] <= 0) {
+        throw new Exception("No se pudo obtener tasa actual.");
+    }
+
+    $bcv_rate = (float)$bcvCurrent['promedio'];
+    $rate_date = substr((string)$bcvCurrent['fechaActualizacion'], 0, 10);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $rate_date)) {
+        throw new Exception("Fecha inválida en la respuesta de DolarApi.");
+    }
+
+    // ===============================
+    // 4️⃣ Cargar datos anteriores y últimos 20 días de historial
+    // ===============================
+    $today = date('Y-m-d');
+    $from  = date('Y-m-d', strtotime('-20 days'));
+    $oldData = [];
+    if (file_exists($tmpFile)) {
+        $decodedOldData = json_decode(file_get_contents($tmpFile), true);
+        if (is_array($decodedOldData)) {
+            $oldData = $decodedOldData;
+        }
+    }
+
+    $bcvByDate = [];
+    if (isset($oldData['bcv_history']) && is_array($oldData['bcv_history'])) {
+        foreach ($oldData['bcv_history'] as $oldRow) {
+            if (isset($oldRow['rate'], $oldRow['rate_date'])) {
+                $oldDate = substr($oldRow['rate_date'], 0, 10);
+                $bcvByDate[$oldDate] = [
+                    'rate' => (float)$oldRow['rate'],
+                    'eur' => isset($oldRow['eur']) ? (float)$oldRow['eur'] : null,
+                    'usdt' => isset($oldRow['usdt']) ? (float)$oldRow['usdt'] : null
+                ];
+            }
+        }
+    }
+
+    $eur_rate = null;
+    try {
+        $eurCurrent = callAPI("https://ve.dolarapi.com/v1/euros/oficial");
+        if (isset($eurCurrent['promedio']) && is_numeric($eurCurrent['promedio']) &&
+            (float)$eurCurrent['promedio'] > 0) {
+            $eur_rate = (float)$eurCurrent['promedio'];
+        }
+    } catch (Exception $e) {
+        echo "Advertencia: no se pudo obtener la tasa EUR: " . $e->getMessage() . "\n";
+    }
+
+    $usdtIndexed = [];
     $stmt = $dbh->prepare("
         SELECT value
         FROM tbl_appconfig
@@ -38,110 +128,89 @@ try {
         LIMIT 1
     ");
     $stmt->execute();
-    $row = $stmt->fetch();
+    $apiKeyRow = $stmt->fetch();
+    $apiKey = isset($apiKeyRow['value']) ? trim($apiKeyRow['value']) : '';
 
-    if (!$row || empty($row['value'])) {
-        throw new Exception("No existe 'dolarvzla_api_key'.");
-    }
-
-    $apiKey = trim($row['value']);
-
-    // ===============================
-    // 3️⃣ Función para llamar API
-    // ===============================
-    function callAPI($url, $apiKey) {
-        $ch = curl_init();
-        curl_setopt_array($ch, [
-            CURLOPT_URL => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_HTTPHEADER => [
-                "Accept: application/json",
-                "x-dolarvzla-key: $apiKey"
-            ]
-        ]);
-
-        $response = curl_exec($ch);
-        if (curl_errno($ch)) {
-            throw new Exception("CURL Error: " . curl_error($ch));
+    if ($apiKey !== '') {
+        try {
+            $usdtList = callAPI(
+                "https://api.dolarvzla.com/public/usdt/exchange-rate/list?from=$from&to=$today",
+                $apiKey
+            );
+            foreach ($usdtList['rates'] ?? [] as $u) {
+                if (!isset($u['date'], $u['average']) || !is_numeric($u['average'])) continue;
+                $usdtIndexed[substr($u['date'], 0, 10)] = (float)$u['average'];
+            }
+        } catch (Exception $e) {
+            echo "Advertencia: no se pudo actualizar USDT; se continuará con la tasa BCV: "
+                . $e->getMessage() . "\n";
         }
+    } else {
+        echo "USDT no se actualizó: no hay API key opcional configurada.\n";
+    }
 
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode !== 200) {
-            throw new Exception("API HTTP $httpCode");
+    try {
+        $bcvList = callAPI("https://ve.dolarapi.com/v1/historicos/dolares/oficial");
+        foreach ($bcvList as $row) {
+            if (!is_array($row)) continue;
+            if (!isset($row['promedio'], $row['fecha']) ||
+                !is_numeric($row['promedio'])) continue;
+            $date = substr((string)$row['fecha'], 0, 10);
+            if ($date >= $from && $date <= $today) {
+                $bcvByDate[$date] = $bcvByDate[$date] ?? [
+                    'rate' => (float)$row['promedio'],
+                    'eur' => null,
+                    'usdt' => null
+                ];
+                $bcvByDate[$date]['rate'] = (float)$row['promedio'];
+            }
         }
-
-        return json_decode($response, true);
+    } catch (Exception $e) {
+        echo "Advertencia: no se pudo obtener el histórico BCV; se conservará el existente: "
+            . $e->getMessage() . "\n";
     }
 
-    // ===============================
-    // 4️⃣ Obtener tasa actual
-    // ===============================
-    $bcvCurrent = callAPI(
-        "https://api.dolarvzla.com/public/bcv/exchange-rate",
-        $apiKey
-    );
-
-    if (!isset($bcvCurrent['current']['usd'])) {
-        throw new Exception("No se pudo obtener tasa actual.");
+    try {
+        $eurList = callAPI("https://ve.dolarapi.com/v1/historicos/euros/oficial");
+        foreach ($eurList as $row) {
+            if (!is_array($row)) continue;
+            if (!isset($row['promedio'], $row['fecha']) ||
+                !is_numeric($row['promedio'])) continue;
+            $date = substr((string)$row['fecha'], 0, 10);
+            if ($date >= $from && $date <= $today &&
+                isset($bcvByDate[$date]['rate']) && is_numeric($bcvByDate[$date]['rate'])) {
+                $bcvByDate[$date]['eur'] = (float)$row['promedio'];
+            }
+        }
+    } catch (Exception $e) {
+        echo "Advertencia: no se pudo obtener el histórico EUR: " . $e->getMessage() . "\n";
     }
 
-    $bcv_rate  = (float)$bcvCurrent['current']['usd'];
-    $eur_rate  = isset($bcvCurrent['current']['eur']) ? (float)$bcvCurrent['current']['eur'] : null;
-    $rate_date = substr($bcvCurrent['current']['date'], 0, 10);
+    $bcvByDate[$rate_date] = array_merge($bcvByDate[$rate_date] ?? [], [
+        'rate' => $bcv_rate,
+        'eur' => $eur_rate ?? ($bcvByDate[$rate_date]['eur'] ?? null),
+        'usdt' => $usdtIndexed[$rate_date] ?? ($bcvByDate[$rate_date]['usdt'] ?? null)
+    ]);
 
-    // ===============================
-    // 5️⃣ Histórico últimos 20 días
-    // ===============================
-    $today = date('Y-m-d');
-    $from  = date('Y-m-d', strtotime('-20 days'));
-
-    $bcvList  = callAPI("https://api.dolarvzla.com/public/bcv/exchange-rate/list?from=$from&to=$today", $apiKey);
-    $usdtList = callAPI("https://api.dolarvzla.com/public/usdt/exchange-rate/list?from=$from&to=$today", $apiKey);
-
+    $dates = array_keys($bcvByDate);
+    rsort($dates);
+    $dates = array_slice($dates, 0, 20);
     $bcv_history = [];
-    $usdtIndexed = [];
-
-    if (isset($usdtList['rates'])) {
-        foreach ($usdtList['rates'] as $u) {
-            $uDate = substr($u['date'], 0, 10);
-            $usdtIndexed[$uDate] = isset($u['average']) ? (float)$u['average'] : null;
-        }
+    foreach ($dates as $date) {
+        $bcv_history[] = [
+            'rate' => $bcvByDate[$date]['rate'],
+            'usdt' => $usdtIndexed[$date] ?? ($bcvByDate[$date]['usdt'] ?? null),
+            'eur' => $bcvByDate[$date]['eur'] ?? null,
+            'rate_date' => $date
+        ];
     }
 
-    if (isset($bcvList['rates']) && is_array($bcvList['rates'])) {
-        usort($bcvList['rates'], fn($a,$b) => strcmp($b['date'],$a['date']));
-
-        $lastUsdt = null;
-        foreach ($bcvList['rates'] as $row) {
-            if (!isset($row['usd'], $row['date'])) continue;
-            $rateBCV = (float)$row['usd'];
-            $rateEUR = isset($row['eur']) ? (float)$row['eur'] : null;
-            $date    = substr($row['date'], 0, 10);
-            $usdtRate = $usdtIndexed[$date] ?? $lastUsdt;
-            $lastUsdt = $usdtRate;
-
-            $bcv_history[] = [
-                'rate'      => $rateBCV,
-                'usdt'      => $usdtRate,
-                'eur'       => $rateEUR,
-                'rate_date' => $date
-            ];
-        }
-    }
-
-    if (count($bcv_history) < 2) {
-        throw new Exception("Histórico insuficiente para calcular variación.");
-    }
-
-    $usdt_rate = $bcv_history[0]['usdt'] ?? null;
+    $usdt_rate = $usdtIndexed[$rate_date] ?? null;
 
     // ===============================
-    // 6️⃣ Calcular variación respecto al día anterior
+    // 5️⃣ Calcular variación respecto al día anterior
     // ===============================
-    $ayer_rate = $bcv_history[1]['rate'];
+    $ayer_rate = $bcv_history[1]['rate'] ?? $bcv_rate;
     $diferencia = $bcv_rate - $ayer_rate;
     $porcentaje = ($ayer_rate != 0) ? ($diferencia / $ayer_rate) * 100 : 0;
 
@@ -159,20 +228,14 @@ try {
     // ===============================
     // 7️⃣ Verificar si la tasa cambió
     // ===============================
-    $old_rate = null;
-    if (file_exists($tmpFile)) {
-        $oldData = json_decode(file_get_contents($tmpFile), true);
-        if (isset($oldData['bcv_rate'])) {
-            $old_rate = (float)$oldData['bcv_rate'];
-        }
-    }
+    $old_rate = isset($oldData['bcv_rate']) ? (float)$oldData['bcv_rate'] : null;
 
     $rate_changed = ($old_rate === null || round($old_rate, 4) !== round($bcv_rate, 4));
 
     // ===============================
     // 8️⃣ Guardar JSON
     // ===============================
-    file_put_contents($tmpFile, json_encode([
+    $jsonData = json_encode([
         'bcv_rate'       => $bcv_rate,
         'usdt_rate'      => $usdt_rate,
         'eur_rate'       => $eur_rate,
@@ -180,7 +243,10 @@ try {
         'bcv_history'    => $bcv_history,
         'variacion_texto'=> $variacion_texto,
         'variacion_valor'=> $porcentaje
-    ], JSON_PRETTY_PRINT));
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    if ($jsonData === false || file_put_contents($tmpFile, $jsonData, LOCK_EX) === false) {
+        throw new Exception("No se pudo guardar bcv_data.json.");
+    }
 
     // ===============================
     // 9️⃣ Configuración WhatsApp
@@ -241,6 +307,7 @@ try {
              . ($usdt_rate ? "💰 *USDT Promedio:* $usdt_format Bs/USD\n" : "")
              . "\n📊 *Variación respecto al día anterior:*\n$variacion_texto\n\n"
              . "━━━━━━━━━━━━━━━━━━\n"
+             . "📡 Fuente: DolarApi.com\n"
              . "🏢 *Sistema NetBillX*\n📈 Datos y gráfica actualizados automáticamente.";
 
     $message_encoded = urlencode($message);
